@@ -7,10 +7,9 @@ vi.mock("@/lib/auth/session", () => ({ getSessionOrNull: mocks.session, requireS
 vi.mock("@/lib/db", async (original) => ({ ...await original<typeof import("@/lib/db")>(), getDb: mocks.db }));
 vi.mock("@/server/whatsapp/media", () => ({ readMediaFile: vi.fn() }));
 vi.mock("@/server/apariencia", () => ({ aparienciaActual: async () => ({ apariencia: { tema: "menta", letra: "urbanist", tamano: "normal", densidad: "normal" } }) }));
-vi.mock("next/font/google", () => {
-  const fuente = () => ({ variable: "fuente" });
-  return { Archivo: fuente, IBM_Plex_Mono: fuente, IBM_Plex_Sans: fuente, Instrument_Serif: fuente, Inter: fuente, Urbanist: fuente };
-});
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }), headers: async () => new Headers() }));
+vi.mock("next/navigation", async (original) => ({ ...await original<typeof import("next/navigation")>(), useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("next/font/local", () => ({ default: () => ({ variable: "fuente" }) }));
 vi.mock("@/lib/env", () => ({ getEnv: () => ({ CHANNELS: "whatsapp" }) }));
 import { DEFAULT_BRANDING } from "@/lib/branding";
 import { generatedFaviconSvg } from "@/lib/favicon";

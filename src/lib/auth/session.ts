@@ -1,5 +1,5 @@
 import { headers } from "next/headers";
-import { getAuth } from "@/lib/auth";
+import { leerSesion } from "@/lib/auth/leer-sesion";
 import { resolveMembership } from "@/server/auth/on-signup";
 import { plataformaEnabled } from "@/server/platform/flag";
 import { usuarioDesactivado, estadoDeNegocio } from "@/server/platform/estado";
@@ -22,11 +22,10 @@ export class UnauthorizedError extends Error {
  * Lanza UnauthorizedError si no hay sesión u organización.
  */
 export async function requireSession(requestHeaders?: Headers): Promise<SessionContext> {
-  const auth = getAuth();
-  const session = await auth.api.getSession({
-    headers: requestHeaders ?? await headers(),
-    ...(requestHeaders ? { query: { disableCookieCache: true } } : {}),
-  });
+  const session = await leerSesion(
+    requestHeaders ?? (await headers()),
+    requestHeaders ? { sinCache: true } : undefined
+  );
   if (!session) throw new UnauthorizedError();
   if (plataformaEnabled() && await usuarioDesactivado(session.user.id)) {
     throw new UnauthorizedError("Cuenta desactivada");

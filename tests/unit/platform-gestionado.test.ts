@@ -16,6 +16,7 @@ import { gestionadoPorPlataforma } from "@/server/platform/gestionado";
 import * as ai from "@/app/api/settings/ai/route";
 import { POST as probar } from "@/app/api/settings/ai/test/route";
 import { POST as modelos } from "@/app/api/settings/ai/models/route";
+import { PATCH as cambiarRol } from "@/app/api/settings/team/[id]/route";
 import * as team from "@/app/api/settings/team/route";
 
 const datos = { provider: "deepseek", model: "deepseek-chat", token: "secreto-negocio" };
@@ -42,17 +43,18 @@ describe("política de negocio gestionado", () => {
     expect(await res.json()).toEqual({ error: { code: "gestionado_por_plataforma", message: "Esto lo administra la plataforma" } });
     expect(m.db).not.toHaveBeenCalled();
   });
-  it.each(["put", "delete", "test", "models", "team"])("bloquea %s antes de auth, JSON y base", async (metodo) => {
+  it.each(["put", "delete", "test", "models", "team", "rol"])("bloquea %s antes de auth, JSON y base", async (metodo) => {
     vi.stubEnv("PLATAFORMA", "on");
     const req = request(); const json = vi.spyOn(req, "json");
     const res = metodo === "put" ? await ai.PUT(req) : metodo === "delete" ? await ai.DELETE()
-      : metodo === "test" ? await probar(req) : metodo === "models" ? await modelos(req) : await team.POST(req);
+      : metodo === "test" ? await probar(req) : metodo === "models" ? await modelos(req) : metodo === "team" ? await team.POST(req)
+      : await cambiarRol(req, { params: Promise.resolve({ id: "mem" }) });
     expect(res.status).toBe(403); expect(json).not.toHaveBeenCalled();
     for (const fn of Object.values(m)) expect(fn).not.toHaveBeenCalled();
   });
   it.each(["off", "on"])("GET IA y equipo siguen 200 con bandera %s", async (flag) => {
     vi.stubEnv("PLATAFORMA", flag);
-    m.db.mockReturnValue({ select: () => ({ from: () => ({ innerJoin: () => ({ where: async () => [] }) }) }) });
+    m.db.mockReturnValue({ select: () => ({ from: () => ({ innerJoin: () => ({ where: () => ({ orderBy: async () => [] }) }) }) }) });
     const res = await ai.GET(); expect(res.status).toBe(200);
     const vista = await res.json();
     if (flag === "on") expect(vista.plataforma).toEqual({ gestionada: true, modo: "own_key", saldoMicros: null });

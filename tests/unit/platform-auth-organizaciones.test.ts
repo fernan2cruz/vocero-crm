@@ -74,12 +74,11 @@ describe.each(["owner", "member"])("organizaciones nativas con cookie de %s", (r
     expect((await pedir(rol, "has-permission", { permissions: { organization: ["update"] } })).status).toBe(200);
     expect((await pedir(rol, "check-slug", { slug: "nuevo-slug" })).status).toBe(200);
   });
-  it.each(mutaciones)("apagada deja que Better Auth resuelva %s", async (ruta, cuerpo) => {
+  it.each(mutaciones)("apagada también cierra %s, sin mutar", async (ruta, cuerpo) => {
     vi.stubEnv("PLATAFORMA", "off");
-    // Petición deliberadamente inválida: prueba el paso al endpoint nativo
-    // sin borrar las fixtures que necesitan los demás casos.
-    const respuesta = await pedir(rol, ruta, { ...cuerpo, organizationId: "inexistente", invitationId: "inexistente", slug: "INVALID SLUG" });
-    const resultado = await respuesta.json();
-    expect(resultado.code).not.toBe("gestionado_por_plataforma");
+    const antes = JSON.stringify(datos.memoria);
+    const respuesta = await pedir(rol, ruta, cuerpo);
+    expect(respuesta.status).toBe(404);
+    expect(JSON.stringify(datos.memoria)).toBe(antes);
   });
 });

@@ -21,6 +21,10 @@ export const registroConfig = {
   CHANNELS: entrada("CHANNELS", "Canales", "Módulos", "lista", ["whatsapp"], z.array(z.enum(["whatsapp", "instagram", "messenger", "tiktok"])).min(1).refine((v) => v.includes("whatsapp"), "WhatsApp debe permanecer activo"), "Canales disponibles para todos los negocios. WhatsApp siempre está activo."),
   AGENDA: entrada("AGENDA", "Agenda", "Módulos", "booleano", false, z.boolean(), "Habilita las citas y sus conectores opcionales."),
   ATRIBUCION: entrada("ATRIBUCION", "Atribución de anuncios", "Módulos", "booleano", false, z.boolean(), "Habilita la captura de clics y el reporte de conversiones a Meta."),
+  AUTOMATIZACIONES: entrada("AUTOMATIZACIONES", "Automatizaciones", "Módulos", "booleano", false, z.boolean(), "Habilita los seguimientos que la IA programa leyendo la conversación."),
+  API_V1: entrada("API_V1", "API pública y MCP", "Módulos", "booleano", false, z.boolean(), "Habilita la API v1, el servidor MCP y su OAuth. Cada negocio entra solo con sus propias llaves."),
+  META_APP_ID: entrada("META_APP_ID", "App ID de Meta", "WhatsApp y Meta", "texto", "", z.string().trim().regex(/^\d{1,32}$/), "App ID en Meta → Configuración → Básica. Necesario para «Conectar con Meta»."),
+  META_EMBEDDED_CONFIG_ID: entrada("META_EMBEDDED_CONFIG_ID", "Configuration ID de Meta", "WhatsApp y Meta", "texto", "", z.string().trim().regex(/^\d{1,32}$/), "Configuration ID en Facebook Login for Business → Configuraciones. Necesario para «Conectar con Meta»."),
   ZERNIO_BASE_URL: entrada("ZERNIO_BASE_URL", "URL base de Zernio", "Avanzado", "texto", "https://zernio.com/api/v1", url, "Dirección del transporte opcional de canales sociales."),
   IG_GRAPH_BASE_URL: entrada("IG_GRAPH_BASE_URL", "URL base de Instagram", "Avanzado", "texto", "https://graph.instagram.com", url, "Dirección de Graph API para Instagram."),
 } as const;

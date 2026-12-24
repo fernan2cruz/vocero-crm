@@ -11,7 +11,7 @@ export const GET = withAuth(async (session) => {
 
 const createSchema = z.object({
   name: z.string().trim().min(1).max(60),
-  filters: z.record(z.unknown()),
+  filters: z.record(z.string(), z.unknown()),
 });
 
 export const POST = withAuth(async (session, req: Request) => {

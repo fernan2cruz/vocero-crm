@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCargar } from "@/components/use-cargar";
+import { useCallback, useState } from "react";
 import { DUPE_REASON_LABEL } from "@/lib/contact-dupes";
 import { formatPhone } from "@/lib/utils";
 import type { DuplicateGroupDto } from "@/server/contact-merge";
@@ -46,9 +47,7 @@ export function DuplicatesDialog({
     setPrincipal(Object.fromEntries(data.groups.map((g, i) => [i, principalSugerido(g)])));
   }, []);
 
-  useEffect(() => {
-    void cargar();
-  }, [cargar]);
+  useCargar(cargar);
 
   async function fusionar(i: number) {
     const g = grupos?.[i];

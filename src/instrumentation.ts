@@ -9,6 +9,7 @@ export async function register(): Promise<void> {
       checkMediaDir,
       cleanupOrphanRuns,
       encryptLegacySecrets,
+      resumeAutomatizaciones,
       resumeDispatch,
       resumeWebhooks,
       warmPlatformConfig,
@@ -19,5 +20,6 @@ export async function register(): Promise<void> {
     await encryptLegacySecrets();
     resumeDispatch();
     resumeWebhooks();
+    resumeAutomatizaciones();
   }
 }

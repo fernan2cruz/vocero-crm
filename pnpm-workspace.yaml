@@ -2,3 +2,8 @@ allowBuilds:
   esbuild: true
   sharp: true
   unrs-resolver: true
+overrides:
+  'semver@<6.3.2': ^6.3.2
+  sharp: ^0.35.5
+  '@types/react': 19.3.3
+  '@types/react-dom': 19.3.0

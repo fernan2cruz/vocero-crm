@@ -2,8 +2,9 @@ import { createHmac } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ secret: undefined as string | undefined, recibir: vi.fn(), superadmin: vi.fn(), env: vi.fn() }));
+const sesion = vi.hoisted(() => ({ role: "owner" }));
 vi.mock("@/lib/env", () => ({ getEnv: mocks.env }));
-vi.mock("@/lib/auth/session", () => ({ requireSession: async () => ({ userId: "miembro", organizationId: "A", role: "member" }), UnauthorizedError: class extends Error {} }));
+vi.mock("@/lib/auth/session", () => ({ requireSession: async () => ({ userId: "alguien", organizationId: "A", role: sesion.role }), UnauthorizedError: class extends Error {} }));
 vi.mock("@/server/platform/admins", () => ({ esSuperadmin: mocks.superadmin }));
 vi.mock("@/server/webhooks/recibir", () => ({ recibirEvento: mocks.recibir }));
 vi.mock("@/server/zernio/dispatch", () => ({ isAuthenticZernioDelivery: async () => true }));
@@ -43,7 +44,15 @@ describe.each([["wa", wa, "whatsapp_business_account"], ["ig", ig, "instagram"],
 it("Zernio conserva su verificación sin exigir App Secret de Meta", async () => {
   for (const handler of [ig, messenger]) expect((await handler(new Request("http://localhost/", { method: "POST", body: JSON.stringify({ account: "cuenta" }) }), params())).status).toBe(200);
 });
-it("un miembro no recibe ningún secreto y apagada no consulta superadmin", async () => {
+it.each(["on", "off"])("un miembro no recibe el webhook (PLATAFORMA=%s)", async (bandera) => {
+  vi.stubEnv("PLATAFORMA", bandera);
+  sesion.role = "member";
+  const res = await ajustes();
+  sesion.role = "owner";
+  expect(res.status).toBe(403);
+  expect(JSON.stringify(await res.json())).not.toContain("global-secreto");
+});
+it("un propietario no recibe ningún secreto y apagada no consulta superadmin", async () => {
   expect(await (await ajustes()).json()).toEqual({ gestionado: true }); expect(mocks.env).not.toHaveBeenCalled();
   vi.stubEnv("PLATAFORMA", "off"); mocks.superadmin.mockClear();
   expect(await (await ajustes()).json()).toMatchObject({ verifyToken: "global-secreto", url: "https://crm.test/api/webhooks/wa/global-secreto" });

@@ -1,10 +1,10 @@
-import { apiError, withAuth } from "@/lib/api";
-import { canConfigure } from "@/lib/auth/roles";
+import { apiError } from "@/lib/api";
 import { configSync } from "@/server/platform/config/cache";
 import { isChannelEnabled } from "@/server/channels/enabled";
 import { registerWebhookForNumber } from "@/server/whatsapp/connect";
 import { getCredentialsByOrg } from "@/server/whatsapp/credentials";
 import { webhookUrl, webhookVerifyToken } from "@/server/whatsapp/webhook-url";
+import { withConfigAuth } from "@/lib/api-config";
 import { plataformaEnabled } from "@/server/platform/flag";
 import { esSuperadmin } from "@/server/platform/admins";
 
@@ -21,7 +21,10 @@ export const dynamic = "force-dynamic";
  * viajan las tres URLs y la pantalla de cada canal enseña la suya. Las de un
  * canal apagado van en null: no existen en esta instancia (ADR-001).
  */
-export const GET = withAuth(async (session) => {
+// fork: F1-03 — la URL lleva el segmento secreto y el verify token permite
+// firmar como Meta cuando no hay META_APP_SECRET: solo quien configura los ve.
+// Las pantallas ya toleran el 403 (`r.ok ? r.json() : null`).
+export const GET = withConfigAuth(async (session) => {
   if (plataformaEnabled() && !(await esSuperadmin(session.userId))) {
     return Response.json({ gestionado: true });
   }
@@ -49,16 +52,13 @@ export const GET = withAuth(async (session) => {
  * del número queda apuntando aquí. Quien recibía por el override deja de
  * recibir: solo quien administra.
  */
-export const POST = withAuth(async (session, req: Request) => {
+export const POST = withConfigAuth(async (session, req: Request) => {
   let recuperar = false;
   try {
     const cuerpo = (await req.json()) as { recuperar?: unknown } | null;
     recuperar = cuerpo?.recuperar === true;
   } catch {
     // Sin cuerpo: el registro de siempre.
-  }
-  if (recuperar && !canConfigure(session.role)) {
-    return apiError(403, "forbidden", "Solo quien administra puede recuperar el webhook");
   }
   const creds = await getCredentialsByOrg(session.organizationId);
   if (!creds) {
@@ -76,6 +76,7 @@ export const POST = withAuth(async (session, req: Request) => {
     webhookUrl: webhookUrl("wa"),
     verifyToken: webhookVerifyToken(),
     forzar: recuperar,
+    messagingAccountId: creds.messagingAccountId,
   });
   if (!resultado.ok) {
     const status = resultado.code === "meta_unavailable" ? 503 : 422;

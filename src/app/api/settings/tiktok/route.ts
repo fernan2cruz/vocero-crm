@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { apiError, parseBody, withAuth } from "@/lib/api";
+import { withConfigAuth } from "@/lib/api-config";
 import {
   channelDisabledResponse,
   isChannelEnabled,
@@ -49,7 +50,7 @@ const putSchema = z.object({
  * demás canales: una llave que no sirve no llega a la base. Solo el
  * propietario de la organización puede hacerlo.
  */
-export const PUT = withAuth(async (session, req: Request) => {
+export const PUT = withConfigAuth(async (session, req: Request) => {
   if (!isChannelEnabled("tiktok")) return channelDisabledResponse();
   if (session.role !== "owner") {
     return apiError(403, "forbidden", "Solo el propietario puede conectar TikTok");

@@ -17,6 +17,7 @@ vi.mock("@/lib/db", async (original) => {
     return { transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn(tx) };
   } };
 });
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 import { schema } from "@/lib/db";
 import { onUserCreated } from "@/server/auth/on-signup";
 beforeEach(() => {

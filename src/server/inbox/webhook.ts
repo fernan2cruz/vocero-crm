@@ -128,8 +128,21 @@ export type WebhookMessage = {
   interactive?: WebhookInteractiveReply;
   /** El mensaje al que responde (botones, citas): `id` es su wa_message_id. */
   context?: { from?: string; id?: string };
+  /** 072: reacción del cliente; `emoji` vacío = la quitó. */
+  reaction?: { message_id?: string; emoji?: string };
   /** 016: origen del anuncio, cuando la conversación nació de uno. */
   referral?: WebhookReferral;
+  /**
+   * 074: edición (`type: "edit"`, solo coexistencia). `original_message_id` es
+   * el `wamid` editado; `message` trae el contenido nuevo con la forma de
+   * siempre (`text.body`, o el pie de un adjunto).
+   */
+  edit?: { original_message_id?: string; message?: Partial<WebhookMessage> };
+  /**
+   * #196: borrado (`type: "revoke"`, solo coexistencia). `original_message_id`
+   * es el `wamid` que quien lo mandó borró.
+   */
+  revoke?: { original_message_id?: string };
 };
 
 export type WebhookStatus = {
@@ -154,6 +167,10 @@ export type WebhookValue = {
   message_template_language?: string;
   message_template_id?: number | string;
   reason?: string | null;
+  /** 082 — `account_update`: el número del aviso (sin formato), si lo trae. */
+  phone_number?: string;
+  /** 082 — `account_update` con `PARTNER_REMOVED`: por qué se desconectó. */
+  disconnection_info?: { reason?: string };
 };
 
 export type WebhookChange = { field?: string; value?: WebhookValue };

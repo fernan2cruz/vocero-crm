@@ -37,6 +37,11 @@ export const envBaseSchema = z.object({
   // sin plataforma no hay portal que lo genere y sigue siendo obligatorio.
   META_WEBHOOK_VERIFY_TOKEN: z.string().min(8).optional(),
   META_APP_SECRET: z.string().optional(),
+  // 066: «Conectar con Meta» (Embedded Signup v4) en Ajustes → WhatsApp. Con
+  // las dos y META_APP_SECRET (el de ESA app) aparece el botón; sin ellas,
+  // solo el alta manual. Se leen en server/whatsapp/embedded.ts.
+  META_APP_ID: z.string().optional(),
+  META_EMBEDDED_CONFIG_ID: z.string().optional(),
   META_GRAPH_API_VERSION: z.string().default("v25.0"),
   META_GRAPH_BASE_URL: z.string().url().default("https://graph.facebook.com"),
   OPENROUTER_API_TOKEN: z.string().optional(),
@@ -59,6 +64,13 @@ export const envBaseSchema = z.object({
   // conversacion, no se le reporta nada a Meta y la superficie da 404.
   // Ej.: ATRIBUCION=on
   ATRIBUCION: z.string().optional(),
+  // 085: seguimientos automatizados. Apagada por defecto: sin ella no arranca
+  // el motor, no hay pantalla y sus rutas responden 404. Ej.: AUTOMATIZACIONES=on
+  AUTOMATIZACIONES: z.string().optional(),
+  // 069: API publica v1 (/api/v1/*), su MCP y el OAuth para conectarlo desde
+  // claude.ai o ChatGPT. Apagada por defecto: sin ella toda esa superficie y
+  // Ajustes -> API responden 404. Ej.: API_V1=on
+  API_V1: z.string().optional(),
   // 015: bases de los conectores. Solo se sobreescriben para apuntar a los
   // mocks en el self-test; en producción se usan las reales.
   ZOOM_BASE_URL: z.string().url().default("https://api.zoom.us/v2"),
@@ -70,6 +82,13 @@ export const envBaseSchema = z.object({
   GOOGLE_OAUTH_BASE_URL: z.string().url().default("https://oauth2.googleapis.com"),
   ALLOW_SIGNUP: z.string().optional(),
   AGENT_COALESCE_MS: z.coerce.number().int().min(0).default(6000),
+  // 078: la espera cuando el último mensaje deja la ráfaga abierta («Hola»,
+  // «Ok», el texto del anuncio, una foto). Nunca es menor que la de arriba.
+  AGENT_COALESCE_LARGO_MS: z.coerce.number().int().min(0).default(8000),
+  // 075: cada cuánto la red de seguridad busca turnos entregados al cerebro
+  // que nadie contestó. Intervalo interno, no ajuste del negocio; 0 la apaga
+  // (los guiones locales la conducen a mano por /api/dev/red-de-seguridad).
+  RED_DE_SEGURIDAD_MS: z.coerce.number().int().min(0).default(60_000),
   WA_MOCK_ENABLED: z.string().optional(),
   // API key de un cerebro externo que conduzca la conversación por /api/bot/*.
   // Sin ella, toda esa superficie responde 401. Se comparte con Nea (otro

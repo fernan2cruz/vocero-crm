@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCargar } from "@/components/use-cargar";
+import { useCallback, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { formatMoneyCents, parseMoneyToCents } from "@/lib/money";
 import type { SaleDto } from "@/server/contact-sales";
@@ -33,9 +34,7 @@ export function VentasPanel({
     setMoneda(data.currency);
   }, [contactId]);
 
-  useEffect(() => {
-    void cargar();
-  }, [cargar]);
+  useCargar(cargar);
 
   async function registrar() {
     const cents = parseMoneyToCents(monto);
