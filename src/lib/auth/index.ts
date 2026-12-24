@@ -77,11 +77,17 @@ function createAuth() {
     plugins: [organization({ creatorRole: "owner" })],
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
-        if (plataformaEnabled() && ctx.path.startsWith("/organization/") &&
+        // Con o sin plataforma, las escrituras de equipo del plugin quedan
+        // cerradas: por ahí cualquiera creaba otra organización y quedaba de
+        // propietario, y un administrador nombraba a otros.
+        if (ctx.path.startsWith("/organization/") &&
             !ORGANIZATION_ALLOWED_PATHS.has(ctx.path)) {
-          throw new APIError("FORBIDDEN", {
-            code: "gestionado_por_plataforma", message: "Lo administra la plataforma",
-          });
+          if (plataformaEnabled()) {
+            throw new APIError("FORBIDDEN", {
+              code: "gestionado_por_plataforma", message: "Lo administra la plataforma",
+            });
+          }
+          throw new APIError("NOT_FOUND", { message: "No existe" });
         }
         // Rate limit por IP en login/registro (FR-062): 10 / 10 min → 429.
         if (RATE_LIMITED_PATHS.has(ctx.path)) {

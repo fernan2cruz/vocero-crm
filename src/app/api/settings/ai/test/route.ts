@@ -1,4 +1,5 @@
-import { apiError, parseBody, withAuth } from "@/lib/api";
+import { apiError, parseBody } from "@/lib/api";
+import { withConfigAuth } from "@/lib/api-config";
 import { gestionadoPorPlataforma } from "@/server/platform/gestionado";
 import { probeProvider } from "@/lib/ai/probe";
 import { apiRoot } from "@/lib/ai/presets";
@@ -18,7 +19,7 @@ export const dynamic = "force-dynamic";
  * si el proveedor la acepta y estaba pausada, vuelve a `active` — el camino
  * de «recargué saldo» sin pegar la misma llave otra vez.
  */
-const probar = withAuth(async (session, req: Request) => {
+const probar = withConfigAuth(async (session, req: Request) => {
   const body = await parseBody(req, aiProbeSchema);
   if (!body.ok) return body.response;
 

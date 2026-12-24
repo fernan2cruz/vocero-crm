@@ -1,4 +1,5 @@
-import { apiError, parseBody, withAuth } from "@/lib/api";
+import { apiError, parseBody } from "@/lib/api";
+import { withConfigAuth } from "@/lib/api-config";
 import { gestionadoPorPlataforma } from "@/server/platform/gestionado";
 import { listModels } from "@/lib/ai/probe";
 import {
@@ -14,7 +15,7 @@ export const dynamic = "force-dynamic";
  * guardada). Un proveedor que no publica la lista no es un error: se dice
  * (`soportado: false`) y el modelo se escribe a mano.
  */
-const modelos = withAuth(async (session, req: Request) => {
+const modelos = withConfigAuth(async (session, req: Request) => {
   const body = await parseBody(req, aiModelsSchema);
   if (!body.ok) return body.response;
 

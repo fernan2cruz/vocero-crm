@@ -1,5 +1,8 @@
 "use client";
 
+
+import { SoloLectura } from "@/components/solo-lectura";
+
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -51,7 +54,7 @@ const DAYS: { key: DayKey; label: string }[] = [
 
 const DEFAULT_INTERVAL: Interval = { start: "09:00", end: "18:00" };
 
-export function AgendaClient() {
+export function AgendaClient({ puedeConfigurar }: { puedeConfigurar: boolean }) {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [slots, setSlots] = useState<{ label: string }[] | null>(null);
   const [saving, setSaving] = useState(false);
@@ -163,7 +166,9 @@ export function AgendaClient() {
   if (!settings) return <p className="text-sm text-text-3">Cargando…</p>;
 
   return (
-    <div className="max-w-2xl space-y-4">
+    // `fieldset disabled` apaga todos los controles de adentro a la vez.
+    <fieldset disabled={!puedeConfigurar} className="min-w-0 max-w-2xl space-y-4">
+      {!puedeConfigurar && <SoloLectura />}
       <Card>
         <CardHeader>
           <CardTitle>Horario de atención</CardTitle>
@@ -211,17 +216,19 @@ export function AgendaClient() {
                         }
                         className="min-w-0 flex-1 sm:w-36 sm:flex-none"
                       />
-                      <button
-                        type="button"
-                        onClick={() => removeInterval(day.key, i)}
-                        className="text-sm text-text-3 hover:text-foreground"
-                        aria-label="Quitar franja"
-                      >
-                        ×
-                      </button>
+                      {puedeConfigurar && (
+                        <button
+                          type="button"
+                          onClick={() => removeInterval(day.key, i)}
+                          className="text-sm text-text-3 hover:text-foreground"
+                          aria-label="Quitar franja"
+                        >
+                          ×
+                        </button>
+                      )}
                     </div>
                   ))}
-                  {open && (
+                  {open && puedeConfigurar && (
                     <button
                       type="button"
                       onClick={() => addInterval(day.key)}
@@ -365,17 +372,19 @@ export function AgendaClient() {
         </Card>
       )}
 
-      <div className="flex items-center gap-3">
-        <Button onClick={save} disabled={saving}>
-          {saving ? "Guardando…" : "Guardar"}
-        </Button>
-        {saved && <span className="text-sm text-brand-text">Guardado</span>}
-        {error && <span className="text-sm text-destructive">{error}</span>}
-      </div>
+      {puedeConfigurar && (
+        <div className="flex items-center gap-3">
+          <Button onClick={save} disabled={saving}>
+            {saving ? "Guardando…" : "Guardar"}
+          </Button>
+          {saved && <span className="text-sm text-brand-text">Guardado</span>}
+          {error && <span className="text-sm text-destructive">{error}</span>}
+        </div>
+      )}
 
       {/* Las credenciales se guardan por su cuenta, no con el botón de arriba:
           se validan contra el proveedor antes de tocar la base. */}
-      {settings.connector !== "enlace-fijo" && (
+      {puedeConfigurar && settings.connector !== "enlace-fijo" && (
         <ConnectorCredentials connector={settings.connector} />
       )}
 
@@ -403,6 +412,6 @@ export function AgendaClient() {
           )}
         </CardContent>
       </Card>
-    </div>
+    </fieldset>
   );
 }

@@ -185,7 +185,10 @@ try {
   verificar((await peticion("/api/platform/config", { cookie: miembro })).status === 404, "Miembro: API de plataforma 404");
   verificar((await peticion("/platform/configuracion", { cookie: miembro })).status === 404, "Miembro: página de plataforma 404");
   verificar((await peticion("/api/platform/config")).status === 401, "Sin sesión: API 401");
+  verificar((await peticion("/api/settings/webhook", { cookie: miembro })).status === 403, "Miembro: datos del webhook 403");
+  await sql`update member set role='owner' where user_id=(select id from "user" where email='miembro@s8.test')`;
   verificar(JSON.stringify(await (await peticion("/api/settings/webhook", { cookie: miembro })).json()) === '{"gestionado":true}', "El negocio recibe solo gestionado:true");
+  await sql`update member set role='member' where user_id=(select id from "user" where email='miembro@s8.test')`;
   await guardar("AGENDA", true); await guardar("ATRIBUCION", true);
   await guardar("ACCESS_RETENTION_DAYS", 90); await guardar("META_GRAPH_API_VERSION", "v24.0");
   verificar((await (await peticion("/api/health")).json()).features.agenda === true, "Agenda se aplica sin reiniciar");

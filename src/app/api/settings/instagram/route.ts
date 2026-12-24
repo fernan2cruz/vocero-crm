@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { configSync } from "@/server/platform/config/cache";
 import { apiError, parseBody, withAuth } from "@/lib/api";
+import { withConfigAuth } from "@/lib/api-config";
 import {
   getInstagramCredentialsByOrg,
   saveInstagramCredentials,
@@ -50,7 +51,7 @@ const putSchema = z.object({
  * propietario de la organización puede hacerlo (023: esta ruta no lo
  * revisaba; Messenger y TikTok sí).
  */
-export const PUT = withAuth(async (session, req: Request) => {
+export const PUT = withConfigAuth(async (session, req: Request) => {
   if (!isChannelEnabled("instagram")) return channelDisabledResponse();
   if (session.role !== "owner") {
     return apiError(403, "forbidden", "Solo el propietario puede conectar Instagram");

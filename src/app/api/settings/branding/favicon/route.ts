@@ -1,4 +1,5 @@
-import { apiError, withAuth } from "@/lib/api";
+import { apiError } from "@/lib/api";
+import { withConfigAuth } from "@/lib/api-config";
 import {
   FAVICON_ASSET,
   MAX_FAVICON_BYTES,
@@ -14,7 +15,7 @@ export const dynamic = "force-dynamic";
  * multipart: es un archivo suelto y montar un parser de formulario para eso
  * es trabajo que no compra nada.
  */
-export const PUT = withAuth(async (session, req: Request) => {
+export const PUT = withConfigAuth(async (session, req: Request) => {
   if (session.role !== "owner") {
     return apiError(403, "forbidden", "Solo el propietario puede cambiar la marca");
   }
@@ -60,7 +61,7 @@ export const PUT = withAuth(async (session, req: Request) => {
 });
 
 /** Quitar el subido y volver al generado de la marca. */
-export const DELETE = withAuth(async (session) => {
+export const DELETE = withConfigAuth(async (session) => {
   if (session.role !== "owner") {
     return apiError(403, "forbidden", "Solo el propietario puede cambiar la marca");
   }

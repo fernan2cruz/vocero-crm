@@ -7,6 +7,24 @@ imagen `ghcr.io/kevinrivm/vocero-crm:X.Y.Z`.
 
 ## Sin publicar
 
+### Seguridad
+- **Dependencias con vulnerabilidades corregidas**, traídas del proyecto original: Next.js 15.5.31 y sharp 0.35.6 (ejecución
+  remota de código en el optimizador de imágenes, CVE-2026-96889), Better Auth 1.7.31 (CVE-2026-114607), drizzle-orm
+  0.45.4 (CVE-2026-39356), postcss y nanoid. La imagen base queda fijada en Node 22.23.4 (CVE-2026-111497).
+- **Un miembro ya no cambia la configuración**, ni por la pantalla ni por la API: WhatsApp, webhook, IA, canales, marca,
+  agente, conocimiento, etapas, agenda, plantillas, Laboratorio, importar contactos y datos de demostración responden 403.
+  Sigue atendiendo la Bandeja, los contactos, los tratos y las citas.
+- **Las rutas de equipo de Better Auth que escriben (`/api/auth/organization/*`) quedan cerradas también sin
+  `PLATAFORMA`** (404). Por ahí cualquier miembro podía crear otra organización y quedar como su propietario.
+
+**Antes de actualizar:** quien tenga rol de miembro y configure el negocio necesita el rol de administrador, que se da en
+el portal (`/platform`). Sin `PLATAFORMA` todavía no hay pantalla para darlo: hay que cambiar `member.role` en la base.
+Comprueba también que estas dos consultas no devuelvan filas, o esas cuentas no podrán entrar con Better Auth 1.7:
+`SELECT provider_id, account_id, count(*) FROM account GROUP BY 1, 2 HAVING count(*) > 1;` y
+`SELECT id FROM account WHERE provider_id = 'credential' AND account_id <> user_id;`. La migración `0034` se aplica
+sola al arrancar y solo agrega una columna. Su fecha es anterior a la `0026` del proyecto original a propósito: con una
+posterior, al fusionarlo Drizzle saltaría sus migraciones.
+
 ### Cambia
 - **La marca visible pasa de «Vocero» a «Wassapi»**: interfaz, título, documentación y textos. El logo «v» de Vocero ya
   no se dibuja con el nombre por defecto: se muestra la inicial «W» sobre el color de acento hasta subir un logo propio.

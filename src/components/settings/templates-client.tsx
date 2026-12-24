@@ -100,7 +100,7 @@ function normalizeName(value: string): string {
     .replace(/[^a-z0-9_]/g, "");
 }
 
-export function TemplatesClient() {
+export function TemplatesClient({ puedeConfigurar }: { puedeConfigurar: boolean }) {
   const [templates, setTemplates] = useState<TemplateDto[] | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [syncMsg, setSyncMsg] = useState<string | null>(null);
@@ -177,9 +177,8 @@ export function TemplatesClient() {
               title="Consulta a Meta el estado de revisión"
             >
               <RefreshCw className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
-              Actualizar estado
-            </Button>
-            {!creating && (
+              Actualizar estado</Button>
+            {puedeConfigurar && !creating && (
               <Button size="sm" onClick={() => setCreating(true)}>
                 <Plus className="h-4 w-4" />
                 Nueva plantilla
@@ -207,12 +206,17 @@ export function TemplatesClient() {
               icon={FileText}
               className="rounded-lg border border-dashed"
               title="Todavía no tienes plantillas"
-              description="Crea la primera para poder escribirle a un cliente cuando pasen las 24 horas. Puedes empezar con un ejemplo."
+              description={
+                puedeConfigurar
+                  ? "Crea la primera para poder escribirle a un cliente cuando pasen las 24 horas. Puedes empezar con un ejemplo."
+                  : "Las crea el propietario o un administrador. Cuando haya una aprobada, podrás usarla desde la Bandeja."
+              }
               action={
-                <Button size="sm" onClick={() => setCreating(true)}>
-                  <Plus className="h-4 w-4" />
-                  Crear mi primera plantilla
-                </Button>
+                puedeConfigurar && (
+                  <Button size="sm" onClick={() => setCreating(true)}>
+                    <Plus className="h-4 w-4" />
+                    Crear mi primera plantilla</Button>
+                )
               }
             />
           )

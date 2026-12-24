@@ -46,7 +46,7 @@ import { DuplicatesDialog } from "./duplicates-dialog";
 import { CampaignDialog } from "./campaign-dialog";
 import { formatMoneyCents } from "@/lib/money";
 
-export function ContactsClient() {
+export function ContactsClient({ puedeConfigurar }: { puedeConfigurar: boolean }) {
   const router = useRouter();
   const [contacts, setContacts] = useState<ContactDto[]>([]);
   const [query, setQuery] = useState("");
@@ -221,10 +221,12 @@ export function ContactsClient() {
             <UserPlus className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
             Nuevo contacto
           </Button>
-          <Button size="sm" variant="secondary" onClick={() => setImportando(true)}>
-            <Upload className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
-            Importar
-          </Button>
+          {puedeConfigurar && (
+            <Button size="sm" variant="secondary" onClick={() => setImportando(true)}>
+              <Upload className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
+              Importar
+            </Button>
+          )}
           <Button size="sm" variant="secondary" onClick={() => setCampana(true)}>
             <Megaphone className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
             Campaña

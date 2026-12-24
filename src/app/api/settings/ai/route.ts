@@ -1,4 +1,5 @@
 import { apiError, parseBody, withAuth } from "@/lib/api";
+import { withConfigAuth } from "@/lib/api-config";
 import { gestionadoPorPlataforma } from "@/server/platform/gestionado";
 import {
   AiCredentialError,
@@ -24,7 +25,7 @@ export const GET = withAuth(async (session) => {
   return Response.json(await vistaAjustesIa(session.organizationId));
 });
 
-const guardar = withAuth(async (session, req: Request) => {
+const guardar = withConfigAuth(async (session, req: Request) => {
   const body = await parseBody(req, aiSettingsPutSchema);
   if (!body.ok) return body.response;
 
@@ -45,7 +46,7 @@ const guardar = withAuth(async (session, req: Request) => {
   return Response.json(await vistaAjustesIa(session.organizationId));
 });
 
-const eliminar = withAuth(async (session) => {
+const eliminar = withConfigAuth(async (session) => {
   await deleteAiCredential(session.organizationId);
   return Response.json(await vistaAjustesIa(session.organizationId));
 });
