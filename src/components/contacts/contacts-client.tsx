@@ -1,4 +1,8 @@
 "use client";
+import { useCargar } from "@/components/use-cargar";
+import { systemText } from "@/lib/i18n";
+
+import { useI18n } from "@/components/i18n-provider";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -47,6 +51,8 @@ import { CampaignDialog } from "./campaign-dialog";
 import { formatMoneyCents } from "@/lib/money";
 
 export function ContactsClient({ puedeConfigurar }: { puedeConfigurar: boolean }) {
+  const { t: tr } = useI18n();
+
   const router = useRouter();
   const [contacts, setContacts] = useState<ContactDto[]>([]);
   const [query, setQuery] = useState("");
@@ -99,9 +105,7 @@ export function ContactsClient({ puedeConfigurar }: { puedeConfigurar: boolean }
       setSegmentos(((await s.json()) as { segments: ContactSegmentDto[] }).segments);
   }, []);
 
-  useEffect(() => {
-    void cargarCatalogo();
-  }, [cargarCatalogo]);
+  useCargar(cargarCatalogo);
 
   /** Lo que el filtro de hoy diría como segmento guardable. */
   const filtrosActuales: SegmentFilters = limpiarFiltros({
@@ -151,7 +155,7 @@ export function ContactsClient({ puedeConfigurar }: { puedeConfigurar: boolean }
       const data = (await res?.json().catch(() => null)) as {
         error?: { message?: string };
       } | null;
-      setErrorSegmento(data?.error?.message ?? "No se pudo guardar el segmento");
+      setErrorSegmento(data?.error?.message ?? tr("No se pudo guardar el segmento"));
       return;
     }
     const { segment } = (await res.json()) as { segment: ContactSegmentDto };
@@ -216,24 +220,24 @@ export function ContactsClient({ puedeConfigurar }: { puedeConfigurar: boolean }
     <div className="flex h-full flex-col">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 sm:gap-4 sm:px-6 sm:py-4">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-[17px] font-bold tracking-tight">Contactos</h2>
+          <h2 className="text-[17px] font-bold tracking-tight">{tr("Contactos")}</h2>
           <Button size="sm" onClick={() => setCreando(true)}>
             <UserPlus className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
-            Nuevo contacto
+            {tr("Nuevo contacto")}
           </Button>
           {puedeConfigurar && (
             <Button size="sm" variant="secondary" onClick={() => setImportando(true)}>
               <Upload className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
-              Importar
+              {tr("Importar")}
             </Button>
           )}
           <Button size="sm" variant="secondary" onClick={() => setCampana(true)}>
             <Megaphone className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
-            Campaña
+            {tr("Campaña")}
           </Button>
           <Button size="sm" variant="secondary" onClick={() => setBuscandoDuplicados(true)}>
             <Copy className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
-            Duplicados
+            {tr("Duplicados")}
           </Button>
           {/* 064 — baja la lista tal como está filtrada */}
           <a
@@ -243,7 +247,7 @@ export function ContactsClient({ puedeConfigurar }: { puedeConfigurar: boolean }
             className={buttonVariants({ variant: "secondary", size: "sm" })}
           >
             <Download className="mr-1.5 h-4 w-4" strokeWidth={1.8} />
-            Exportar CSV
+            {tr("Exportar CSV")}
           </a>
         </div>
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:gap-3">
@@ -254,16 +258,15 @@ export function ContactsClient({ puedeConfigurar }: { puedeConfigurar: boolean }
               onChange={(e) => setShowArchived(e.target.checked)}
               className="accent-primary"
             />
-            Ver archivados
-          </label>
+            {tr("Ver archivados")}</label>
           {stages.length > 0 && (
             <select
               value={stage}
               onChange={(e) => setStage(e.target.value)}
-              aria-label="Filtrar por etapa del embudo"
+              aria-label={tr("Filtrar por etapa del embudo")}
               className="h-9 rounded-md border border-input bg-card px-2 text-sm"
             >
-              <option value="all">Toda etapa</option>
+              <option value="all">{tr("Toda etapa")}</option>
               {stages.map((s) => (
                 <option key={s} value={s}>
                   {s}
@@ -275,10 +278,10 @@ export function ContactsClient({ puedeConfigurar }: { puedeConfigurar: boolean }
             <select
               value={tag}
               onChange={(e) => setTag(e.target.value)}
-              aria-label="Filtrar por etiqueta"
+              aria-label={tr("Filtrar por etiqueta")}
               className="h-9 rounded-md border border-input bg-card px-2 text-sm"
             >
-              <option value="all">Toda etiqueta</option>
+              <option value="all">{tr("Toda etiqueta")}</option>
               {catalogo.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.name} ({t.contacts})
@@ -289,14 +292,14 @@ export function ContactsClient({ puedeConfigurar }: { puedeConfigurar: boolean }
           <select
             value={source}
             onChange={(e) => setSource(e.target.value)}
-            aria-label="Filtrar por fuente"
+            aria-label={tr("Filtrar por fuente")}
             className="h-9 rounded-md border border-input bg-card px-2 text-sm"
           >
-            <option value="all">Toda fuente</option>
+            <option value="all">{tr("Toda fuente")}</option>
             {(Object.keys(SOURCE_LABELS) as (keyof typeof SOURCE_LABELS)[]).map(
               (s) => (
                 <option key={s} value={s}>
-                  {SOURCE_LABELS[s]}
+                  {systemText(tr.locale, SOURCE_LABELS[s])}
                 </option>
               )
             )}
@@ -304,12 +307,12 @@ export function ContactsClient({ puedeConfigurar }: { puedeConfigurar: boolean }
           <select
             value={tipo}
             onChange={(e) => setTipo(e.target.value)}
-            aria-label="Filtrar por clientes o prospectos"
+            aria-label={tr("Filtrar por clientes o prospectos")}
             className="h-9 rounded-md border border-input bg-card px-2 text-sm"
           >
-            <option value="all">Clientes y prospectos</option>
-            <option value="cliente">Solo clientes</option>
-            <option value="prospecto">Solo prospectos</option>
+            <option value="all">{tr("Clientes y prospectos")}</option>
+            <option value="cliente">{tr("Solo clientes")}</option>
+            <option value="prospecto">{tr("Solo prospectos")}</option>
           </select>
           <label className="flex items-center gap-2 text-xs text-muted-foreground">
             <input
@@ -318,14 +321,14 @@ export function ContactsClient({ puedeConfigurar }: { puedeConfigurar: boolean }
               onChange={(e) => setSinAgente(e.target.checked)}
               className="accent-primary"
             />
-            Sin agente
+            {tr("Sin agente")}
           </label>
           <div className="relative w-full sm:w-auto">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
               ref={inputRef}
-              placeholder="Buscar por nombre o teléfono…"
-              aria-label="Buscar contacto"
+              placeholder={tr("Buscar por nombre o teléfono…")}
+              aria-label={tr("Buscar contacto")}
               defaultValue=""
               onChange={(e) => setQuery(e.target.value)}
               className="w-full pl-8 sm:w-72"
@@ -339,14 +342,14 @@ export function ContactsClient({ puedeConfigurar }: { puedeConfigurar: boolean }
         className="flex flex-wrap items-center gap-2 border-b px-4 py-2 text-sm sm:px-6"
         data-segmentos
       >
-        <span className="text-xs text-muted-foreground">Segmento</span>
+        <span className="text-xs text-muted-foreground">{tr("Segmento")}</span>
         <select
           value={segmentoId}
           onChange={(e) => aplicarSegmento(e.target.value)}
-          aria-label="Aplicar un segmento guardado"
+          aria-label={tr("Aplicar un segmento guardado")}
           className="h-8 rounded-md border border-input bg-card px-2 text-sm"
         >
-          <option value="">Ninguno</option>
+          <option value="">{tr("Ninguno")}</option>
           {segmentos.map((s) => (
             <option key={s.id} value={s.id}>
               {s.name}
@@ -355,7 +358,7 @@ export function ContactsClient({ puedeConfigurar }: { puedeConfigurar: boolean }
         </select>
         {segmentoId && (
           <Button size="sm" variant="ghost" onClick={() => void borrarSegmento()}>
-            Borrar segmento
+            {tr("Borrar segmento")}
           </Button>
         )}
         {nombrandoSegmento ? (
@@ -366,8 +369,8 @@ export function ContactsClient({ puedeConfigurar }: { puedeConfigurar: boolean }
               onKeyDown={(e) => {
                 if (e.key === "Enter") void guardarSegmento();
               }}
-              placeholder="Nombre del segmento"
-              aria-label="Nombre del segmento"
+              placeholder={tr("Nombre del segmento")}
+              aria-label={tr("Nombre del segmento")}
               maxLength={60}
               className="h-8 w-48"
             />
@@ -376,10 +379,10 @@ export function ContactsClient({ puedeConfigurar }: { puedeConfigurar: boolean }
               disabled={!nombreSegmento.trim()}
               onClick={() => void guardarSegmento()}
             >
-              Guardar
+              {tr("Guardar")}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setNombrandoSegmento(false)}>
-              Cancelar
+              {tr("Cancelar")}
             </Button>
           </>
         ) : (
@@ -389,7 +392,7 @@ export function ContactsClient({ puedeConfigurar }: { puedeConfigurar: boolean }
             disabled={Object.keys(filtrosActuales).length === 0}
             onClick={() => setNombrandoSegmento(true)}
           >
-            Guardar filtro como segmento
+            {tr("Guardar filtro como segmento")}
           </Button>
         )}
         {errorSegmento && (
@@ -405,13 +408,12 @@ export function ContactsClient({ puedeConfigurar }: { puedeConfigurar: boolean }
             <EmptyState
               icon={Search}
               className="h-full"
-              title="Sin resultados"
+              title={tr("Sin resultados")}
               description={
                 <>
-                  Nadie coincide con
-                  {query.trim() ? ` «${query.trim()}»` : " los filtros aplicados"}
-                  {query.trim() && stage !== "all" ? " en" : ""}
-                  {stage !== "all" ? ` la etapa «${stage}»` : ""}.
+                  {tr("Nadie coincide con")}{query.trim() ? ` «${query.trim()}»` : stage === "all" ? tr(" los filtros aplicados") : ""}
+                  {query.trim() && stage !== "all" ? tr(" en") : ""}
+                  {stage !== "all" ? tr(" la etapa «{v0}»", {v0: stage}) : ""}.
                 </>
               }
             />
@@ -419,8 +421,8 @@ export function ContactsClient({ puedeConfigurar }: { puedeConfigurar: boolean }
             <EmptyState
               icon={Users}
               className="h-full"
-              title="Sin contactos"
-              description="Cada persona que escriba a tu WhatsApp quedará registrada aquí automáticamente."
+              title={tr("Sin contactos")}
+              description={tr("Cada persona que escriba a tu WhatsApp quedará registrada aquí automáticamente.")}
             />
           )
         ) : (
@@ -440,10 +442,10 @@ export function ContactsClient({ puedeConfigurar }: { puedeConfigurar: boolean }
                     </span>
                     {c.esCliente && (
                       <Badge variant="success" data-cliente>
-                        Cliente
+                        {tr("Cliente")}
                         {c.valor
                           ? ` · ${formatMoneyCents(c.valor.totalCents, c.valor.currency)}${
-                              c.valor.ventas > 1 ? ` · ${c.valor.ventas} compras` : ""
+                              c.valor.ventas > 1 ? ` · ${tr("{v0} compras", { v0: c.valor.ventas })}` : ""
                             }`
                           : ""}
                       </Badge>
@@ -453,23 +455,22 @@ export function ContactsClient({ puedeConfigurar }: { puedeConfigurar: boolean }
                       <Badge variant="outline">{c.stageName}</Badge>
                     )}
                     {c.archivedAt && (
-                      <Badge variant="secondary">Archivado</Badge>
+                      <Badge variant="secondary">{tr("Archivado")}</Badge>
                     )}
                     {c.aiPaused && (
                       <Badge
                         variant="warning"
-                        title="El agente no le responde a este contacto: lo atiendes tú"
+                        title={tr("El agente no le responde a este contacto: lo atiendes tú")}
                       >
                         <BotOff className="mr-1 h-3 w-3" strokeWidth={1.8} />
-                        Sin agente
-                      </Badge>
+                        {tr("Sin agente")}</Badge>
                     )}
                     {/* Solo la fuente que alguien capturó: presentar una
                         deducción como dato la volvería un número inventado en
                         cuanto se cuente por fuente. */}
                     {c.source?.source === "capturada" && (
                       <Badge variant="secondary">
-                        {SOURCE_LABELS[c.source.value]}
+                        {systemText(tr.locale, SOURCE_LABELS[c.source.value])}
                       </Badge>
                     )}
                     {(c.tags ?? []).map((t) => (
@@ -487,29 +488,28 @@ export function ContactsClient({ puedeConfigurar }: { puedeConfigurar: boolean }
                     size="sm"
                     onClick={() => setEditing(c)}
                   >
-                    Editar
-                  </Button>
+                    {tr("Editar")}</Button>
                   {/* A quien nunca escribió hay que abrirle la conversación con
                       una plantilla: es regla de Meta, no del CRM. */}
                   <Button
                     variant="ghost"
                     size="icon"
-                    aria-label="Escribir primero"
-                    title="Escribir primero (con plantilla)"
+                    aria-label={tr("Escribir primero")}
+                    title={tr("Escribir primero (con plantilla)")}
                     onClick={() => setEscribiendo(c)}
                   >
                     <Send className="h-4 w-4" />
                   </Button>
                   <Link href={`/inbox?contact=${c.id}`}>
-                    <Button variant="ghost" size="icon" aria-label="Abrir conversación">
+                    <Button variant="ghost" size="icon" aria-label={tr("Abrir conversación")}>
                       <MessageSquareText className="h-4 w-4" />
                     </Button>
                   </Link>
                   <Button
                     variant="ghost"
                     size="icon"
-                    aria-label="Ver historial"
-                    title="Historial del cliente"
+                    aria-label={tr("Ver historial")}
+                    title={tr("Historial del cliente")}
                     onClick={() => setHistorial(c)}
                   >
                     <History className="h-4 w-4" strokeWidth={1.8} />
@@ -517,7 +517,7 @@ export function ContactsClient({ puedeConfigurar }: { puedeConfigurar: boolean }
                   <Button
                     variant="ghost"
                     size="icon"
-                    aria-label={c.archivedAt ? "Desarchivar" : "Archivar"}
+                    aria-label={c.archivedAt ? tr("Desarchivar") : tr("Archivar")}
                     onClick={() => void patch(c.id, { archived: !c.archivedAt })}
                   >
                     {c.archivedAt ? (
@@ -580,16 +580,15 @@ export function ContactsClient({ puedeConfigurar }: { puedeConfigurar: boolean }
           className="fixed inset-0 z-50 flex items-center justify-center bg-overlay p-4"
           role="dialog"
           aria-modal="true"
-          aria-label="Escribir primero"
+          aria-label={tr("Escribir primero")}
         >
           <div className="w-full max-w-md rounded-lg border bg-popover p-4 shadow-pop">
             <div className="mb-3 flex items-baseline justify-between gap-2">
               <h3 className="font-semibold">
-                Escribir a {escribiendo.name}
+                {tr("Escribir a ")}{escribiendo.name}
               </h3>
               <Button variant="ghost" size="sm" onClick={() => setEscribiendo(null)}>
-                Cerrar
-              </Button>
+                {tr("Cerrar")}</Button>
             </div>
             <StartConversation
               contactId={escribiendo.id}
@@ -642,6 +641,8 @@ function EditDialog({
   onClose: () => void;
   onSave: (patch: { name: string; notes: string; aiPaused?: boolean }) => Promise<void>;
 }) {
+  const { t: tr } = useI18n();
+
   const [name, setName] = useState(contact.name);
   const [notes, setNotes] = useState(contact.notes ?? "");
   const [aiPaused, setAiPaused] = useState(contact.aiPaused ?? false);
@@ -656,12 +657,11 @@ function EditDialog({
         className="max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-lg border bg-popover p-5 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 className="mb-4 font-semibold">Editar contacto</h3>
+        <h3 className="mb-4 font-semibold">{tr("Editar contacto")}</h3>
         <div className="space-y-3">
           <div className="space-y-1.5">
             <label className="text-sm font-medium" htmlFor="edit-name">
-              Nombre
-            </label>
+              {tr("Nombre")}</label>
             <Input
               id="edit-name"
               value={name}
@@ -670,8 +670,7 @@ function EditDialog({
           </div>
           <div className="space-y-1.5">
             <label className="text-sm font-medium" htmlFor="edit-notes">
-              Notas
-            </label>
+              {tr("Notas")}</label>
             <Textarea
               id="edit-notes"
               rows={4}
@@ -701,17 +700,14 @@ function EditDialog({
               className="mt-0.5 accent-primary"
             />
             <span>
-              El agente no le responde
-              <span className="block text-[11px] text-text-3">
-                Sus mensajes llegan a la Bandeja y los atiendes tú.
-              </span>
+              {tr("El agente no le responde")}<span className="block text-[11px] text-text-3">
+                {tr("Sus mensajes llegan a la Bandeja y los atiendes tú.")}</span>
             </span>
           </label>
         </div>
         <div className="mt-4 flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>
-            Cancelar
-          </Button>
+            {tr("Cancelar")}</Button>
           <Button
             disabled={!name.trim()}
             onClick={() =>
@@ -724,8 +720,7 @@ function EditDialog({
               })
             }
           >
-            Guardar
-          </Button>
+            {tr("Guardar")}</Button>
         </div>
       </div>
     </div>

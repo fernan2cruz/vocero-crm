@@ -1,5 +1,4 @@
-import { apiError } from "@/lib/api";
-import { withConfigAuth } from "@/lib/api-config";
+import {apiError } from "@/lib/api";
 import {
   FAVICON_ASSET,
   MAX_FAVICON_BYTES,
@@ -7,6 +6,7 @@ import {
 } from "@/lib/favicon";
 import { getBranding, saveBranding } from "@/server/branding";
 import { deleteMediaFile, saveMediaFile } from "@/server/whatsapp/media";
+import { withConfigAuth } from "@/lib/api-config";
 
 export const dynamic = "force-dynamic";
 

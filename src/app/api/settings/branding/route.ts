@@ -1,10 +1,11 @@
 import { z } from "zod";
 import { apiError, parseBody } from "@/lib/api";
-import { withConfigAuth } from "@/lib/api-config";
+import { LOCALES } from "@/lib/i18n/locale";
 import { getSessionOrNull } from "@/lib/auth/session";
 import { isValidHex, resolveAccentSet } from "@/lib/branding";
 import { CURRENCIES } from "@/lib/money";
 import { getBranding, saveBranding } from "@/server/branding";
+import { withConfigAuth } from "@/lib/api-config";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +21,7 @@ const putSchema = z.object({
   accent: z.string().refine(isValidHex, "Color hex inválido (#rrggbb)"),
   /** La moneda del negocio: la única que el tablero suma. */
   currency: z.enum(CURRENCIES),
+  locale: z.enum(LOCALES).optional(),
 });
 
 export const PUT = withConfigAuth(async (session, req: Request) => {
@@ -35,6 +37,7 @@ export const PUT = withConfigAuth(async (session, req: Request) => {
   await saveBranding(session.organizationId, {
     ...body.data,
     favicon: actual.favicon,
+    locale: body.data.locale ?? actual.locale,
   });
   return Response.json({ ok: true });
 });

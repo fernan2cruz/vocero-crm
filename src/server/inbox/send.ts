@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { LimiteError, verificarLimiteDiario } from "@/server/platform/limites";
 import { getDb, schema } from "@/lib/db";
 import { newId } from "@/lib/db/ids";
+import { scoped } from "@/lib/db/tenant";
 import { graphRequest, MetaApiError, normalizeRecipient } from "@/lib/meta/client";
 import { destinatarioMeta, type Destinatario } from "@/lib/meta/destinatario";
 import { publish } from "@/server/events/bus";
@@ -19,6 +20,7 @@ import {
   type InstagramCredentials,
 } from "@/server/instagram/credentials";
 import { sendInstagramText } from "@/server/instagram/send";
+import { bloquearConversacionInstagram } from "@/server/instagram/conversation-lock";
 import { FB_PREFIX } from "@/server/inbox/identity";
 import {
   getMessengerCredentialsByOrg,
@@ -75,11 +77,18 @@ export class SendError extends Error {
     | "reply_unavailable";
   /** 008: presente cuando el fallo ocurrió TRAS persistir el mensaje (failed). */
   messageId?: string;
+  /** 068: código numérico de Meta (`errors[0].code`) cuando el rechazo vino de Graph. */
+  metaCode?: number | null;
 
-  constructor(code: SendError["code"], message: string) {
+  constructor(
+    code: SendError["code"],
+    message: string,
+    opts?: { metaCode?: number | null }
+  ) {
     super(message);
     this.name = "SendError";
     this.code = code;
+    this.metaCode = opts?.metaCode ?? null;
   }
 }
 
@@ -93,6 +102,7 @@ export async function verificarLimiteDeEnvio(organizationId: string, isTest: boo
     throw error;
   }
 }
+export class IaPausadaEnEnvio extends Error {}
 
 type SendTarget = {
   conversation: typeof schema.conversation.$inferSelect;
@@ -409,7 +419,7 @@ async function resolverMensajeCitado(
   return row;
 }
 
-async function persistOutbound(input: {
+type Salida = {
   organizationId: string;
   conversationId: string;
   waMessageId: string | null;
@@ -430,8 +440,9 @@ async function persistOutbound(input: {
   media?: typeof schema.mediaAsset.$inferSelect | null;
   /** 039: el mensaje citado, ya validado por `resolverMensajeCitado`. */
   cita?: CitaEncontrada | null;
-}): Promise<string> {
-  const db = getDb();
+};
+
+async function guardarSalida(input: Salida, db: Pick<ReturnType<typeof getDb>, "insert" | "update">) {
   const inserted = await db
     .insert(schema.message)
     .values({
@@ -455,8 +466,11 @@ async function persistOutbound(input: {
   await db
     .update(schema.conversation)
     .set({ lastMessageAt: new Date(), updatedAt: new Date() })
-    .where(eq(schema.conversation.id, input.conversationId));
+    .where(scoped(schema.conversation.organizationId, input.organizationId, eq(schema.conversation.id, input.conversationId)));
+  return message;
+}
 
+function publicarSalida(input: Omit<Salida, "waMessageId">, message: typeof schema.message.$inferSelect) {
   publish(input.organizationId, {
     type: "message.new",
     data: {
@@ -464,7 +478,11 @@ async function persistOutbound(input: {
       message: serializeMessage(message, input.media ?? null, input.cita ?? null),
     },
   });
+}
 
+async function persistOutbound(input: Salida): Promise<string> {
+  const message = await guardarSalida(input, getDb());
+  publicarSalida(input, message);
   return message.id;
 }
 
@@ -501,7 +519,74 @@ export async function sendText(input: {
     throw new SendError("text_too_long", textLimitMessage(canal));
   }
 
-  const cita = await resolverMensajeCitado(target, input.replyToMessageId);
+  // `let`: si Meta rechaza la cita (068), el mensaje sale y se guarda sin ella.
+  let cita = await resolverMensajeCitado(target, input.replyToMessageId);
+
+  const salida = {
+    organizationId: input.organizationId,
+    conversationId: input.conversationId,
+    type: "text",
+    text,
+    status: capabilitiesFor(canal).deliveryReceipts ? "pending" : "sent",
+    aiGenerated: input.aiGenerated,
+    origin: input.aiGenerated ? "ai" : "operator",
+  } satisfies Omit<Salida, "waMessageId">;
+
+  if (target.instagram?.source === "meta") {
+    const message = await getDb().transaction(async (tx) => {
+      const conversation = await bloquearConversacionInstagram(tx, input.organizationId, input.conversationId);
+      if (!conversation) throw new SendError("meta_error", "Conversación no encontrada");
+      if (input.aiGenerated && (!conversation.aiEnabled || conversation.handoffAt)) {
+        throw new IaPausadaEnEnvio("La IA está en pausa en esta conversación");
+      }
+      const humanAgentTag = assertReplyWindow(conversation, input.aiGenerated ?? false);
+      // El eco se procesa con este mismo bloqueo. Graph tiene un timeout
+      // acotado y debe devolver el MID antes de publicar el envío local.
+      const waMessageId = await callInstagramSend({ ...target, humanAgentTag }, text);
+      return guardarSalida({ ...salida, waMessageId }, tx);
+    }).catch(async (err: unknown) => {
+      if (err instanceof SendError && err.code === "reconnect_required") {
+        await markInstagramReconnectRequired(input.organizationId);
+      }
+      throw err;
+    });
+    publicarSalida(salida, message);
+    return { messageId: message.id };
+  }
+
+  const enviarPorWhatsapp = (conLaCita: boolean) =>
+    callGraphSend(
+      credentials!,
+      conCita(
+        {
+          messaging_product: "whatsapp",
+          ...target.destinatario,
+          type: "text",
+          text: { body: text },
+        },
+        conLaCita ? cita?.message.waMessageId : undefined
+      )
+    );
+
+  /**
+   * 068 — Meta a veces rechaza con 131009 («Parameter value is not valid») una
+   * respuesta que cita, y el cliente se quedaba sin respuesta. Si lo rechazado
+   * llevaba cita, se reintenta UNA vez como texto simple. Lo que queda en el
+   * hilo es lo que el cliente recibió: sin la cita. En el log solo va la forma
+   * del mensaje, nunca su texto.
+   */
+  const enviarPorWhatsappConRespaldo = async (): Promise<string> => {
+    try {
+      return await enviarPorWhatsapp(true);
+    } catch (err) {
+      if (!cita || !esRechazoDeParametro(err)) throw err;
+      console.warn(
+        `[envío] Meta rechazó con 131009 un texto que citaba en ${input.conversationId} (cuerpo=${text.length} car.); se reintenta como texto simple`
+      );
+      cita = null;
+      return enviarPorWhatsapp(false);
+    }
+  };
 
   const waMessageId = target.instagram
     ? await callInstagramSend(target, text)
@@ -509,33 +594,11 @@ export async function sendText(input: {
       ? await callMessengerSend(target, text)
       : target.tiktok
         ? await callTiktokSend(target, text)
-        : await callGraphSend(
-          credentials!,
-          conCita(
-            {
-              messaging_product: "whatsapp",
-              ...target.destinatario,
-              type: "text",
-              text: { body: text },
-            },
-            cita?.message.waMessageId
-          )
-        );
+        : await enviarPorWhatsappConRespaldo();
 
   const messageId = await persistOutbound({
-    organizationId: input.organizationId,
-    conversationId: input.conversationId,
+    ...salida,
     waMessageId,
-    type: "text",
-    text,
-    // Un canal sin acuses de entrega confirma al aceptar; uno con acuses
-    // avanza despues por webhook. Sin esta distincion el mensaje se queda
-    // con el reloj puesto para siempre.
-    status: capabilitiesFor(target.conversation.channel).deliveryReceipts
-      ? "pending"
-      : "sent",
-    aiGenerated: input.aiGenerated,
-    origin: input.aiGenerated ? "ai" : "operator",
     cita,
   });
 
@@ -761,6 +824,13 @@ export async function sendStructured(
   return { messageId };
 }
 
+/** 068 — Meta rechazó un parámetro del mensaje (131009), no la conexión ni el destino. */
+export const META_PARAMETRO_INVALIDO = 131009;
+
+function esRechazoDeParametro(err: unknown): boolean {
+  return err instanceof SendError && err.metaCode === META_PARAMETRO_INVALIDO;
+}
+
 /** Llama a Graph /messages y traduce errores de Meta a SendError. */
 export async function callGraphSend(
   credentials: Credentials,
@@ -784,9 +854,11 @@ export async function callGraphSend(
         );
       }
       if (err.status === 0 || err.status >= 500) {
-        throw new SendError("meta_unavailable", "Meta no está disponible ahora");
+        throw new SendError("meta_unavailable", "Meta no está disponible ahora", {
+          metaCode: err.code,
+        });
       }
-      throw new SendError("meta_error", err.message);
+      throw new SendError("meta_error", err.message, { metaCode: err.code });
     }
     throw err;
   }
@@ -829,7 +901,7 @@ async function callInstagramSend(
   } catch (err) {
     if (err instanceof MetaApiError) {
       if (err.isAuthError) {
-        await markInstagramReconnectRequired(creds.organizationId);
+        if (creds.source !== "meta") await markInstagramReconnectRequired(creds.organizationId);
         throw new SendError(
           "reconnect_required",
           "El token de Instagram expiró o fue revocado: reconecta la cuenta"

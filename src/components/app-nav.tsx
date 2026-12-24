@@ -1,6 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { systemText } from "@/lib/i18n";
+import { useI18n } from "@/components/i18n-provider";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEnCliente } from "@/components/use-navegador";
+import { useCargar } from "@/components/use-cargar";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AlertTriangle, Bell, BellOff, LogOut, X } from "lucide-react";
@@ -8,12 +12,21 @@ import { BrandTile } from "@/components/brand-mark";
 import { BotonInstalar } from "@/components/pwa";
 import { BotonActivarAvisos } from "@/components/activar-avisos";
 import { limpiarBorradores } from "@/lib/borradores";
+import {
+  alDesmontarBandeja,
+  alPublicarLista,
+  bandejaMontada,
+  esperarLista,
+  unaALaVez,
+  type ConversacionDeLista,
+} from "@/lib/lista-compartida";
 import type { Branding } from "@/lib/branding";
 import type { Apariencia } from "@/lib/temas";
 import { cn, initials } from "@/lib/utils";
 import { appNavGroups, isNavActive, SETTINGS_ITEM, type NavItem } from "@/lib/nav";
 import { signOut } from "@/lib/auth/client";
 import { useEvents } from "@/components/use-events";
+import { LanguageSelect } from "@/components/language-select";
 import {
   debeSonar,
   guardarSonido,
@@ -41,6 +54,8 @@ import {
   versionTitle,
   type ResolvedCommit,
 } from "@/lib/version";
+import { RESPALDO_MS } from "@/lib/esperando";
+import { publicarParaEsperando } from "@/components/esperando/estado";
 
 /**
  * Un renglón del menú, como el `side-item` del mockup de la landing: texto
@@ -92,28 +107,62 @@ export function AppNav({
   open?: boolean;
   onClose?: () => void;
 }) {
+  const { t: tr, text: tx } = useI18n();
+
   const pathname = usePathname();
   const router = useRouter();
   const [unread, setUnread] = useState(0);
   // 045 — Chats con algo sin leer: es lo que WhatsApp cuenta en la pestaña.
   const [chats, setChats] = useState(0);
-  const [sonido, setSonido] = useState(true);
+  const enCliente = useEnCliente();
+  const sonidoAlMontar = useMemo(() => (enCliente ? sonidoActivado() : true), [enCliente]);
+  const [sonidoElegido, setSonido] = useState<boolean | null>(null);
+  const sonido = sonidoElegido ?? sonidoAlMontar;
 
-  async function refetchUnread() {
+  const contar = useCallback((lista: ConversacionDeLista[]) => {
+    setUnread(lista.reduce((a, c) => a + c.unreadCount, 0));
+    setChats(lista.filter((c) => c.unreadCount > 0).length);
+    // 077 — El cintillo y el aviso de «Esperando» cuentan sobre esta misma
+    // lista: la de la Bandeja si está abierta, o la que pide el menú.
+    publicarParaEsperando(lista);
+  }, []);
+
+  const pedirLista = useCallback(async () => {
     const res = await fetch("/api/conversations").catch(() => null);
     if (!res?.ok) return null;
-    const data = (await res.json()) as {
-      conversations: { id: string; unreadCount: number; contact: { name: string } }[];
-    };
-    setUnread(data.conversations.reduce((a, c) => a + c.unreadCount, 0));
-    setChats(data.conversations.filter((c) => c.unreadCount > 0).length);
+    const data = (await res.json()) as { conversations: ConversacionDeLista[] };
+    contar(data.conversations);
     return data.conversations;
-  }
+  }, [contar]);
 
+  // 064 — Con la Bandeja abierta, el contador sale de la lista que ella ya
+  // trajo: el menú no pide otra. Fuera de la Bandeja pide la suya, y las
+  // recargas seguidas se juntan en una.
+  const pedirJunta = useMemo(() => unaALaVez(pedirLista), [pedirLista]);
+  const refetchUnread = useCallback(
+    () => (bandejaMontada() ? Promise.resolve(null) : pedirJunta()),
+    [pedirJunta]
+  );
+
+  useEffect(() => alPublicarLista(contar), [contar]);
+  // Al salir de la Bandeja, el contador vuelve a depender del menú.
+  useEffect(() => alDesmontarBandeja(() => void pedirLista()), [pedirLista]);
+  // Con la Bandeja abierta, su lista ya llega por `alPublicarLista`.
+  const cargarSiHaceFalta = useCallback(async () => {
+    if (!bandejaMontada()) await pedirLista();
+  }, [pedirLista]);
+  useCargar(cargarSiHaceFalta);
+
+
+  // 077 — Respaldo de baja frecuencia, por si se perdió un evento del tiempo
+  // real fuera de la Bandeja (ella relee la suya al reconectar). Solo con la
+  // página al frente: una pestaña olvidada no consulta nada.
   useEffect(() => {
-    void refetchUnread();
-    setSonido(sonidoActivado());
-  }, []);
+    const t = setInterval(() => {
+      if (document.visibilityState === "visible") void refetchUnread();
+    }, RESPALDO_MS);
+    return () => clearInterval(t);
+  }, [refetchUnread]);
 
   useDesbloquearAudio();
   useTituloNoLeidos(chats);
@@ -144,7 +193,10 @@ export function AppNav({
         visible: document.visibilityState === "visible",
         foco: document.hasFocus(),
       });
-      const lista = await refetchUnread();
+      // Con la Bandeja abierta, el nombre llega en la lista que ella publica.
+      const lista = bandejaMontada()
+        ? await esperarLista(8000, (l) => !avisar || l.some((c) => c.id === conversationId))
+        : await refetchUnread();
       // El nombre sale de la Bandeja: una conversación del Laboratorio no está
       // en la lista y no avisa.
       const conv = avisar ? lista?.find((c) => c.id === conversationId) : undefined;
@@ -160,6 +212,9 @@ export function AppNav({
       }
     },
     onConversationUpdated: () => void refetchUnread(),
+    // 077: tras un corte, lo que pasó mientras tanto (alguien contestó, otro
+    // cliente escribió) cambia quién espera.
+    onReconnect: () => void refetchUnread(),
   });
 
   const version = commit ?? { commit: BUILD_COMMIT, verified: BUILD_COMMIT !== "" };
@@ -181,7 +236,7 @@ export function AppNav({
           strokeWidth={1.8}
           aria-hidden
         />
-        <span className="flex-1">{item.label}</span>
+        <span className="flex-1">{systemText(tr.locale, item.label)}</span>
         {item.badge && unread > 0 && (
           <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-brand px-1.5 text-[10.5px] font-bold text-brand-fg">
             {unread}
@@ -206,9 +261,9 @@ export function AppNav({
         setSonido(v);
         guardarSonido(v);
       }}
-      aria-label={sonido ? "Sonido de mensajes: activado" : "Sonido de mensajes: silenciado"}
+      aria-label={sonido ? tr("Sonido de mensajes: activado") : tr("Sonido de mensajes: silenciado")}
       aria-pressed={sonido}
-      title={sonido ? "Silenciar el sonido de mensajes nuevos" : "Activar el sonido de mensajes nuevos"}
+      title={sonido ? tr("Silenciar el sonido de mensajes nuevos") : tr("Activar el sonido de mensajes nuevos")}
       className="rounded p-1 text-text-3 transition-colors hover:text-foreground"
     >
       {sonido ? (
@@ -225,7 +280,7 @@ export function AppNav({
       {version.commit && !version.verified && (
         <span className="mt-0.5 flex items-center gap-1">
           <AlertTriangle className="h-3 w-3 shrink-0 text-warning-text" strokeWidth={2} aria-hidden />
-          {UNVERIFIED_COMMIT_NOTE}
+          {tx(UNVERIFIED_COMMIT_NOTE)}
         </span>
       )}
     </>
@@ -269,26 +324,26 @@ export function AppNav({
             alcanzable con el pulgar. */}
         <button
           onClick={onClose}
-          aria-label="Cerrar el menú"
+          aria-label={tr("Cerrar el menú")}
           className="-ml-1 mt-0.5 rounded-md p-1.5 text-text-3 hover:bg-accent hover:text-foreground lg:hidden"
         >
           <X className="h-[18px] w-[18px]" strokeWidth={1.8} />
         </button>
         <div className="min-w-0">
           <BrandLogo branding={branding} />
-          <span className="kicker mt-2 block">{kicker}</span>
+          <span className="kicker mt-2 block">{systemText(tr.locale, kicker)}</span>
         </div>
       </div>
 
       {/* Grupos con encabezado pequeño, sin letras ni colapsables: se leen
           de arriba abajo como una lista de lo que hay. Un grupo sin título
           (Resultados) es una entrada suelta separada por el espacio. */}
-      <nav className="flex flex-col gap-4" aria-label="Secciones">
+      <nav className="flex flex-col gap-4" aria-label={tr("Secciones")}>
         {groups.map((group, i) => (
           <div key={group.title ?? i} className="flex flex-col gap-0.5">
             {group.title && (
               <span className="kicker mb-1 block px-2.5" aria-hidden>
-                {group.title}
+                {systemText(tr.locale, group.title)}
               </span>
             )}
             {group.items.map(renderItem)}
@@ -313,15 +368,14 @@ export function AppNav({
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[13px] font-semibold">{userName}</span>
           <span className="block truncate text-[11px] text-text-3">
-            {role === "owner" ? "Propietario" : "Equipo"} · En línea
-          </span>
+            {role === "owner" ? tr("Propietario") : tr("Equipo")} {tr(" · En línea")}</span>
         </span>
         <span className="flex shrink-0 items-center">
           {campana}
           <ThemeToggle initial={apariencia} />
           <button
-            aria-label="Cerrar sesión"
-            title="Cerrar sesión"
+            aria-label={tr("Cerrar sesión")}
+            title={tr("Cerrar sesión")}
             className="rounded p-1 text-text-3 hover:text-foreground"
             onClick={() => void salir()}
           >
@@ -349,6 +403,7 @@ export function AppNav({
       >
         {versionTexto}
       </p>
+      <LanguageSelect className="px-2 pb-3" />
     </aside>
     </>
   );
@@ -384,6 +439,7 @@ function Riel({
   versionTitulo: string;
   onSalir: () => void;
 }) {
+  const { t: tr, text: tx } = useI18n();
   const [cuenta, setCuenta] = useState(false);
   const cuentaRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -408,8 +464,8 @@ function Riel({
       <Link
         key={item.href}
         href={item.href}
-        aria-label={item.label}
-        title={item.label}
+        aria-label={tx(item.label)}
+        title={tx(item.label)}
         aria-current={active ? "page" : undefined}
         className={cn(
           "relative flex h-11 w-11 items-center justify-center rounded-full border transition-colors",
@@ -431,7 +487,7 @@ function Riel({
 
   return (
     <nav
-      aria-label="Secciones"
+      aria-label={tr("Secciones")}
       className="tarjeta hidden w-[76px] shrink-0 flex-col items-center py-4 lg:flex"
     >
       <Link href="/inbox" aria-label={branding.name} title={branding.name} className="rounded-[14px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -452,7 +508,7 @@ function Riel({
           <button
             type="button"
             onClick={() => setCuenta((v) => !v)}
-            aria-label="Tu cuenta"
+            aria-label={tr("Tu cuenta")}
             aria-expanded={cuenta}
             aria-haspopup="dialog"
             title={userName}
@@ -463,19 +519,18 @@ function Riel({
           {cuenta && (
             <div
               role="dialog"
-              aria-label="Tu cuenta"
+              aria-label={tr("Tu cuenta")}
               className="absolute bottom-0 left-full z-50 ml-3 w-64 space-y-1 rounded-2xl border bg-popover p-2 text-popover-foreground shadow-pop"
             >
               <div className="px-2.5 pb-1.5 pt-1">
                 <p className="truncate text-[14px] font-semibold">{userName}</p>
                 <p className="text-[12px] text-text-3">
-                  {role === "owner" ? "Propietario" : "Equipo"} · En línea
-                </p>
+                  {role === "owner" ? tr("Propietario") : tr("Equipo")} {tr("· En línea")} </p>
               </div>
               <div className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-[13.5px] text-text-2">
-                Tema
-                <ThemeToggle initial={apariencia} />
+                {tr("Tema")} <ThemeToggle initial={apariencia} />
               </div>
+              <LanguageSelect className="px-2.5 py-1.5" />
               <BotonActivarAvisos className={navItemClass(false)} />
               <BotonInstalar className={navItemClass(false)} />
               <button
@@ -484,8 +539,7 @@ function Riel({
                 className={cn(navItemClass(false), "w-full")}
               >
                 <LogOut className="h-5 w-5 shrink-0 text-text-3" strokeWidth={1.8} aria-hidden />
-                Cerrar sesión
-              </button>
+                {tr("Cerrar sesión")} </button>
               <p className="px-2.5 pb-1 pt-1.5 font-mono text-[10.5px] tracking-[0.06em] text-text-2" title={versionTitulo}>
                 {version}
               </p>

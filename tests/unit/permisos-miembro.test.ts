@@ -19,10 +19,17 @@ vi.mock("@/lib/auth/session", () => ({
 const RAIZ = join(process.cwd(), "src/app/api");
 
 /** Con otra puerta (llave, firma, OAuth), con su propia prueba, o de desarrollo. */
-const OTRA_PUERTA = ["auth/", "bot/", "dev/", "platform/", "settings/", "webhooks/"];
+const OTRA_PUERTA = ["auth/", "bot/", "dev/", "oauth/", "platform/", "settings/", "v1/", "webhooks/"];
 
 const SOLO_CONFIGURA = [
   "agent/profile PUT",
+  "automations POST",
+  "automations/[id] DELETE",
+  "automations/[id] PATCH",
+  "automations/[id]/enable POST",
+  "automations/[id]/pause POST",
+  "automations/[id]/preview POST",
+  "automations/policy PUT",
   "calendar/settings PUT",
   "contacts/import POST",
   "kb POST",
@@ -41,13 +48,13 @@ const SOLO_CONFIGURA = [
 const CHEQUEO_INTERNO: Record<string, string> = {
   "campaigns POST": "src/app/api/campaigns/route.ts",
   "campaigns/[id]/action POST": "src/app/api/campaigns/[id]/action/route.ts",
-  "agent/profile/preset POST": "src/app/api/agent/profile/preset/route.ts",
+  "agent/profile/preset POST": "src/server/http/agent-preset.ts",
   "conversations/[id] DELETE": "src/app/api/conversations/[id]/route.ts",
   "conversations/[id]/notes/[noteId] DELETE":
     "src/app/api/conversations/[id]/notes/[noteId]/route.ts",
-  "quick-replies POST": "src/app/api/quick-replies/route.ts",
-  "quick-replies/[id] DELETE": "src/app/api/quick-replies/[id]/route.ts",
-  "quick-replies/[id] PATCH": "src/app/api/quick-replies/[id]/route.ts",
+  "quick-replies POST": "src/server/http/quick-replies.ts",
+  "quick-replies/[id] DELETE": "src/server/http/quick-reply.ts",
+  "quick-replies/[id] PATCH": "src/server/http/quick-reply.ts",
 };
 
 /** Atender: Bandeja, contactos, tratos y citas. */
@@ -65,14 +72,20 @@ const TODO_EL_EQUIPO = [
   "contacts/[id]/tags PUT",
   "contacts/merge POST",
   "contacts/[id] PATCH",
+  "contacts/[id]/followup-opt-out PUT",
   "contacts/[id]/start-conversation POST",
   "conversations/[id] PATCH",
   "conversations/[id]/messages POST",
+  "conversations/[id]/messages/[messageId]/reaction POST",
   "conversations/[id]/messages/forward POST",
   "conversations/[id]/messages/forward-image POST",
   "conversations/[id]/messages/media POST",
   "conversations/[id]/messages/template POST",
   "conversations/[id]/notes POST",
+  "conversations/[id]/pin DELETE",
+  "conversations/[id]/pin POST",
+  "followups POST",
+  "followups/[id]/cancel POST",
   "pipeline/leads/[id] PATCH",
   // Solo trae de Meta el estado de revisión.
   "templates/sync POST",
@@ -92,7 +105,7 @@ const escrituras = rutas(RAIZ)
   .flatMap(({ rel, p }) =>
     [
       ...readFileSync(p, "utf8").matchAll(
-        /export (?:const|async function) (POST|PUT|PATCH|DELETE)\b(?:\s*=\s*([A-Za-z]+)\()?/g
+        /export (?:const|async function) (POST|PUT|PATCH|DELETE)\b(?:\s*=\s*(?:soloConAutomatizaciones\()?([A-Za-z]+)\()?/g
       ),
     ].map((m) => ({ clave: `${rel} ${m[1]}`, envoltorio: m[2] ?? "(sin envoltorio)" }))
   );

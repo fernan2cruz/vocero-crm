@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { apiError, parseBody } from "@/lib/api";
-import { withConfigAuth } from "@/lib/api-config";
+import {apiError, parseBody } from "@/lib/api";
 import { agendaDisabledResponse, agendaEnabled } from "@/server/agenda/flag";
 import { zoomConnector } from "@/server/agenda/connectors/zoom";
 import { getZoomCredentials } from "@/server/agenda/connectors/zoom-credentials";
+import { withConfigAuth } from "@/lib/api-config";
 
 export const dynamic = "force-dynamic";
 

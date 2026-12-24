@@ -1,10 +1,10 @@
 import { apiError } from "@/lib/api";
-import { withConfigAuth } from "@/lib/api-config";
 import { configSync } from "@/server/platform/config/cache";
 import { isChannelEnabled } from "@/server/channels/enabled";
 import { registerWebhookForNumber } from "@/server/whatsapp/connect";
 import { getCredentialsByOrg } from "@/server/whatsapp/credentials";
 import { webhookUrl, webhookVerifyToken } from "@/server/whatsapp/webhook-url";
+import { withConfigAuth } from "@/lib/api-config";
 import { plataformaEnabled } from "@/server/platform/flag";
 import { esSuperadmin } from "@/server/platform/admins";
 
@@ -21,6 +21,9 @@ export const dynamic = "force-dynamic";
  * viajan las tres URLs y la pantalla de cada canal enseña la suya. Las de un
  * canal apagado van en null: no existen en esta instancia (ADR-001).
  */
+// fork: F1-03 — la URL lleva el segmento secreto y el verify token permite
+// firmar como Meta cuando no hay META_APP_SECRET: solo quien configura los ve.
+// Las pantallas ya toleran el 403 (`r.ok ? r.json() : null`).
 export const GET = withConfigAuth(async (session) => {
   if (plataformaEnabled() && !(await esSuperadmin(session.userId))) {
     return Response.json({ gestionado: true });
@@ -73,6 +76,7 @@ export const POST = withConfigAuth(async (session, req: Request) => {
     webhookUrl: webhookUrl("wa"),
     verifyToken: webhookVerifyToken(),
     forzar: recuperar,
+    messagingAccountId: creds.messagingAccountId,
   });
   if (!resultado.ok) {
     const status = resultado.code === "meta_unavailable" ? 503 : 422;

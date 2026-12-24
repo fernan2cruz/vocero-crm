@@ -3,7 +3,7 @@
  * No exige membresía: un superadmin puede no pertenecer a ningún negocio.
  */
 import { headers } from "next/headers";
-import { getAuth } from "@/lib/auth";
+import { leerSesion } from "@/lib/auth/leer-sesion";
 import { apiError } from "@/lib/api";
 import { esSuperadmin } from "@/server/platform/admins";
 import { plataformaEnabled, plataformaDisabledResponse } from "@/server/platform/flag";
@@ -18,7 +18,7 @@ export class PlataformaNoEncontrada extends Error {
 }
 
 export async function getPlatformSession(): Promise<PlatformSession | null> {
-  const session = await getAuth().api.getSession({ headers: await headers() });
+  const session = await leerSesion(await headers());
   return session ? { userId: session.user.id, email: session.user.email } : null;
 }
 

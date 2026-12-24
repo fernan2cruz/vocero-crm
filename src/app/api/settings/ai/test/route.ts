@@ -1,5 +1,4 @@
-import { apiError, parseBody } from "@/lib/api";
-import { withConfigAuth } from "@/lib/api-config";
+import {apiError, parseBody } from "@/lib/api";
 import { gestionadoPorPlataforma } from "@/server/platform/gestionado";
 import { probeProvider } from "@/lib/ai/probe";
 import { apiRoot } from "@/lib/ai/presets";
@@ -10,6 +9,7 @@ import {
   llaveParaProbar,
   vistaAjustesIa,
 } from "@/server/ai/settings";
+import { withConfigAuth } from "@/lib/api-config";
 
 export const dynamic = "force-dynamic";
 

@@ -48,3 +48,6 @@ output/playwright/
 .playwright-cli/
 # Cerebro externo: copia local; su código e imagen se versionan en su propio repo.
 /nea-agent/
+
+# Archivos de clientes guardados por el CRM local
+/media/

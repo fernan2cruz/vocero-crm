@@ -15,7 +15,7 @@ const createSchema = z.object({
   templateId: z.string().min(1),
   variables: z.array(z.string().trim().max(500)).max(10),
   /** El filtro del segmento (los mismos que `GET /api/contacts`). */
-  filters: z.record(z.unknown()),
+  filters: z.record(z.string(), z.unknown()),
 });
 
 /** Crea la campaña en borrador y CONGELA a sus destinatarios. No envía nada. */

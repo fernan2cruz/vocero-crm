@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { apiError, parseBody } from "@/lib/api";
-import { withConfigAuth } from "@/lib/api-config";
+import {apiError, parseBody } from "@/lib/api";
 import { testConnection } from "@/server/whatsapp/connect";
+import { withConfigAuth } from "@/lib/api-config";
 
 export const dynamic = "force-dynamic";
 

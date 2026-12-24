@@ -1,6 +1,8 @@
 import { cookies } from "next/headers";
 import { eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
+import { getSessionOrNull } from "@/lib/auth/session";
+import { plataformaEnabled } from "@/server/platform/flag";
 import { THEME_COOKIE } from "@/lib/theme";
 import {
   APARIENCIA_COOKIE,
@@ -28,6 +30,11 @@ function leerMetadata(metadata: string | null): Record<string, unknown> {
 
 /** La del negocio, o null si nunca se eligió (vale la de Wassapi). */
 export async function aparienciaDelNegocio(organizationId?: string | null): Promise<Apariencia | null> {
+  // Con varios negocios no hay «la única»: decide la sesión y, sin ella, la de Wassapi.
+  if (!organizationId && plataformaEnabled()) {
+    organizationId = (await getSessionOrNull())?.organizationId;
+    if (!organizationId) return null;
+  }
   const db = getDb();
   const rows = organizationId
     ? await db

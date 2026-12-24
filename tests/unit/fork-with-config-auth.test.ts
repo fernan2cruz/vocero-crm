@@ -92,5 +92,5 @@ describe("rutas de Ajustes con un member", () => {
       })
     );
     expect(res.status).toBe(403);
-  }, 30_000);
+  });
 });

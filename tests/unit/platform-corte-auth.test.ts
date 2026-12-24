@@ -39,9 +39,9 @@ describe("S-7: sesión y login", () => {
   it("la revalidación SSE consulta auth con los headers capturados y sin caché de cookie", async () => {
     const headers = new Headers({ cookie: "sesion=ficticia" });
     await requireSession(headers);
-    expect(estado.getSession).toHaveBeenLastCalledWith({ headers, query: { disableCookieCache: true } });
+    expect(estado.getSession).toHaveBeenLastCalledWith({ headers, query: { disableRefresh: true, disableCookieCache: true } });
     await requireSession();
-    expect(estado.getSession).toHaveBeenLastCalledWith({ headers: new Headers() });
+    expect(estado.getSession).toHaveBeenLastCalledWith({ headers: new Headers(), query: { disableRefresh: true } });
   });
   it("apagada omite todas las lecturas nuevas", async () => {
     vi.stubEnv("PLATAFORMA", "off");

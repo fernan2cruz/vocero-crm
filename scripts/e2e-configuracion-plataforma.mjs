@@ -93,9 +93,11 @@ try {
   await sql`insert into "user" (id,name,email) values ('s8-preservar','Preservar','preservar@s8.test')`;
   await sql`insert into organization (id,name,slug) values ('s8-preservar','Preservar','s8-preservar')`;
   await sql`insert into organization_limits (organization_id,max_messages_per_day) values ('s8-preservar',7)`;
-  await migrate(drizzle(sql), { migrationsFolder: path.join(raiz, "drizzle") });
+  await writeFile(journalPath, JSON.stringify({ ...journal, entries: journal.entries.filter((e) => e.idx <= 33) }));
+  await migrate(drizzle(sql), { migrationsFolder: migraciones });
   const despues = await sql`select tablename from pg_tables where schemaname = 'public' order by tablename`;
   verificar(despues.length === antes.length + 1 && despues.some((t) => t.tablename === "platform_config"), "0032 → 0033 crea solo platform_config");
+  await migrate(drizzle(sql), { migrationsFolder: path.join(raiz, "drizzle") });
   verificar((await sql`select max_messages_per_day from organization_limits where organization_id='s8-preservar'`)[0].max_messages_per_day === 7,
     "La actualización conserva los límites existentes");
   verificar(Number((await sql`select count(*) as n from drizzle.__drizzle_migrations`)[0].n) === journal.entries.length, "Journal de migraciones completo");
