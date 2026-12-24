@@ -51,6 +51,7 @@ describe("features: las banderas de despliegue", () => {
     process.env.PLATAFORMA = "on";
     process.env.AGENDA = "off";
     process.env.ATRIBUCION = "off";
+    process.env.AUTOMATIZACIONES = "off";
     process.env.CHANNELS = "whatsapp";
     publicarConfig(new Map([
       ["AGENDA", { valor: true, autogenerado: false }],
