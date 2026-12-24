@@ -33,6 +33,8 @@ con varios negocios.
 - **Conectar con Meta**: un negocio administrado por la plataforma usa la app de Meta, pero ya no ve el formulario para
   cambiarla. Si la plataforma no la configuró, solo ve la conexión manual.
 - **Suspensión**: una app conectada por OAuth recupera el acceso al reactivar el negocio; antes perdía su token.
+- **Respaldos de `deploy/`**: al borrar las copias vencidas, un respaldo bueno quedaba marcado como fallido y el
+  contenedor aparecía «unhealthy». Si había copias vencidas, también detenía un despliegue.
 - **Contactos en portugués**: la pantalla completa, con los filtros y segmentos propios.
 - **Módulos nuevos en el portal**: `AUTOMATIZACIONES`, `API_V1`, `META_APP_ID` y `META_EMBEDDED_CONFIG_ID` se administran
   en `/platform/configuracion`, sin reiniciar. El entorno queda como respaldo.

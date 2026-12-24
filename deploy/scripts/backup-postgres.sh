@@ -24,4 +24,9 @@ mv "$TMP" "$FILE"
 echo "[backup-postgres] ok $(wc -c < "$FILE") bytes"
 
 # Retención: el dump recién escrito siempre se conserva; los de más de N días se borran con su suma.
-find "$OUT_DIR" -maxdepth 1 -name 'wassapi_*.dump' -mtime +"$RETENTION" -print -exec rm -f {} {}.sha256 \;
+# Primero la lista y después el borrado: si `find` borra la suma mientras recorre la carpeta, luego no la encuentra,
+# sale con error y un respaldo bueno queda marcado como fallido.
+for viejo in $(find "$OUT_DIR" -maxdepth 1 -name 'wassapi_*.dump' -mtime +"$RETENTION"); do
+  echo "$viejo"
+  rm -f "$viejo" "$viejo.sha256"
+done

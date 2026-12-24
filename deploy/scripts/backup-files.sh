@@ -23,4 +23,9 @@ mv "$TMP" "$FILE"
 ( cd "$OUT_DIR" && sha256sum "$(basename "$FILE")" > "$(basename "$FILE").sha256" )
 echo "[backup-files] ok $(wc -c < "$FILE") bytes"
 
-find "$OUT_DIR" -maxdepth 1 -name 'media_*.tar.gz' -mtime +"$RETENTION" -print -exec rm -f {} {}.sha256 \;
+# Primero la lista y después el borrado: si `find` borra la suma mientras recorre la carpeta, luego no la encuentra,
+# sale con error y un respaldo bueno queda marcado como fallido.
+for viejo in $(find "$OUT_DIR" -maxdepth 1 -name 'media_*.tar.gz' -mtime +"$RETENTION"); do
+  echo "$viejo"
+  rm -f "$viejo" "$viejo.sha256"
+done
